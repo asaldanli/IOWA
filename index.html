@@ -143,20 +143,35 @@
     @keyframes clickFlash { 0%{filter:brightness(1)} 40%{filter:brightness(2.4)} 100%{filter:brightness(1)} }
     .deck-btn.flash { animation:clickFlash .35s ease; }
 
-    .feedback-area { min-height:90px; display:flex; gap:2.5rem; align-items:center; justify-content:center; }
-    .fb-chip {
-      display:flex; flex-direction:column; align-items:center; gap:.25rem;
-      opacity:0; transform:translateY(12px) scale(.9);
-      transition:opacity .25s ease, transform .25s ease;
+    .feedback-area { display:none; }
+
+    .feedback-banner {
+      width:100%;
+      text-align:center;
+      padding:.55rem 1rem;
+      border-radius:10px;
+      font-size:1.05rem;
+      font-weight:700;
+      letter-spacing:.02em;
+      opacity:0;
+      transform:translateY(-6px);
+      transition:opacity .2s ease, transform .2s ease;
+      pointer-events:none;
     }
-    .fb-chip.show { opacity:1; transform:translateY(0) scale(1); }
-    .fb-chip .fb-lbl { font-size:.58rem; letter-spacing:.15em; text-transform:uppercase; color:var(--muted); }
-    .fb-chip .fb-val { font-size:1.7rem; font-weight:700; line-height:1; }
-    .fb-win  .fb-val { color:var(--green); }
-    .fb-lose .fb-val { color:var(--red); }
-    .fb-net  .fb-val { color:var(--gold); }
-    .fb-sep  { width:1px; height:38px; background:var(--border); opacity:0; transition:opacity .25s; }
-    .fb-sep.show { opacity:1; }
+    .feedback-banner.show {
+      opacity:1;
+      transform:translateY(0);
+    }
+    .feedback-banner.kazandi {
+      background:rgba(0,230,118,.12);
+      border:1px solid rgba(0,230,118,.35);
+      color:var(--green);
+    }
+    .feedback-banner.kaybetti {
+      background:rgba(255,61,90,.12);
+      border:1px solid rgba(255,61,90,.35);
+      color:var(--red);
+    }
 
     .countdown-ring { display:none; width:44px; height:44px; }
     .countdown-ring.show { display:block; }
@@ -294,20 +309,25 @@
 <!-- ════════════════ OYUN EKRANI ════════════════ -->
 <div class="screen" id="screen-game">
 
-  <div class="topbar">
-    <div class="tb-group">
-      <span class="tb-label">Bakiye</span>
-      <span class="tb-val gold" id="bank-display">₺2.000</span>
-    </div>
-    <div class="progress-wrap">
-      <div class="progress-bar">
-        <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+  <div style="width:100%; display:flex; flex-direction:column; gap:.6rem;">
+    <div class="topbar">
+      <div class="tb-group">
+        <span class="tb-label">Bakiye</span>
+        <span class="tb-val gold" id="bank-display">₺2.000</span>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="tb-group" style="text-align:right">
+        <span class="tb-label">Tur &nbsp;<span class="block-badge" id="block-badge">Blok 1</span></span>
+        <span class="tb-val white" id="trial-display">1 / 100</span>
       </div>
     </div>
-    <div class="tb-group" style="text-align:right">
-      <span class="tb-label">Tur &nbsp;<span class="block-badge" id="block-badge">Blok 1</span></span>
-      <span class="tb-val white" id="trial-display">1 / 100</span>
-    </div>
+
+    <!-- Geri bildirim banner — topbarın hemen altında -->
+    <div class="feedback-banner" id="feedback-banner">—</div>
   </div>
 
   <div class="decks-area">
@@ -325,28 +345,13 @@
     </button>
   </div>
 
-  <div class="feedback-area">
-    <div class="fb-chip fb-win" id="fb-win">
-      <span class="fb-lbl">Kazanç</span>
-      <span class="fb-val" id="fb-win-val">+₺100</span>
-    </div>
-    <div class="fb-sep" id="fb-sep1"></div>
-    <div class="fb-chip fb-lose" id="fb-lose">
-      <span class="fb-lbl">Kayıp</span>
-      <span class="fb-val" id="fb-lose-val">−₺250</span>
-    </div>
-    <div class="fb-sep" id="fb-sep2"></div>
-    <div class="fb-chip fb-net" id="fb-net">
-      <span class="fb-lbl">Net</span>
-      <span class="fb-val" id="fb-net-val">−₺150</span>
-    </div>
+  <div style="display:flex; align-items:center; justify-content:center; gap:1rem; min-height:50px;">
     <svg class="countdown-ring" id="countdown-ring" viewBox="0 0 44 44">
       <circle class="ring-bg"   cx="22" cy="22" r="19"/>
       <circle class="ring-fill" id="ring-fill" cx="22" cy="22" r="19"/>
     </svg>
+    <div class="choose-text" id="choose-text">Bir fon seçin</div>
   </div>
-
-  <div class="choose-text" id="choose-text">Bir fon seçin</div>
 </div>
 
 <!-- ════════════════ BİTİŞ EKRANI ════════════════ -->
@@ -472,8 +477,8 @@ function setDecks(on) {
 }
 
 function hideFeedback() {
-  ['fb-win','fb-lose','fb-net'].forEach(id=>$(id).classList.remove('show'));
-  ['fb-sep1','fb-sep2'].forEach(id=>$(id).classList.remove('show'));
+  const b=$('feedback-banner');
+  b.classList.remove('show','kazandi','kaybetti');
   $('countdown-ring').classList.remove('show');
 }
 
@@ -546,14 +551,21 @@ function chooseDeck(idx) {
     onceki_buyuk_kazanc: prevBigWin,
   });
 
-  $('fb-win-val').textContent  = '+'+fmt(deck.win);
-  $('fb-lose-val').textContent = fee>0 ? '−'+fmt(fee) : '—';
-  $('fb-net-val').textContent  = (net>=0?'+':'−')+fmt(Math.abs(net));
-
-  $('fb-win').classList.add('show');
-  $('fb-sep2').classList.add('show');
-  $('fb-net').classList.add('show');
-  if (fee>0){ $('fb-lose').classList.add('show'); $('fb-sep1').classList.add('show'); }
+  // ── Sade geri bildirim mesajı ──
+  const banner = $('feedback-banner');
+  if (net > 0) {
+    banner.textContent = `✓  ${net} lira kazandınız`;
+    banner.className = 'feedback-banner kazandi';
+  } else if (net < 0) {
+    banner.textContent = `✗  ${Math.abs(net)} lira kaybettiniz`;
+    banner.className = 'feedback-banner kaybetti';
+  } else {
+    banner.textContent = `Hiç kazanç elde edemediniz`;
+    banner.className = 'feedback-banner kaybetti';
+  }
+  // Reflow → animasyon tetikle
+  banner.getBoundingClientRect();
+  banner.classList.add('show');
 
   $('bank-display').textContent=fmt(bank);
   $('choose-text').textContent='';

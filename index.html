@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Iowa Kumar Görevi</title>
+  <title>Dijital Yatırım Simülasyonu</title>
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
+  <!-- SheetJS — Excel export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
     :root {
       --bg:      #080b10;
       --surface: #111520;
@@ -17,216 +18,268 @@
       --gold:    #ffd000;
       --green:   #00e676;
       --red:     #ff3d5a;
-
-      --a-bg:   #0a2a6e;  --a-glow: #2979ff;  --a-text: #82b1ff;
-      --b-bg:   #0d3d1f;  --b-glow: #00e676;  --b-text: #69f0ae;
-      --c-bg:   #5c1a00;  --c-glow: #ff6d00;  --c-text: #ffab40;
-      --d-bg:   #2e0d5c;  --d-glow: #d500f9;  --d-text: #ea80fc;
+      --a-bg:#0a2a6e; --a-glow:#2979ff; --a-text:#82b1ff;
+      --b-bg:#0d3d1f; --b-glow:#00e676; --b-text:#69f0ae;
+      --c-bg:#5c1a00; --c-glow:#ff6d00; --c-text:#ffab40;
+      --d-bg:#2e0d5c; --d-glow:#d500f9; --d-text:#ea80fc;
     }
-
-    html, body { height: 100%; background: var(--bg); color: var(--text);
-                 font-family: 'Space Mono', monospace; overflow: hidden; }
+    html,body { height:100%; background:var(--bg); color:var(--text); font-family:'Space Mono',monospace; overflow:hidden; }
 
     .screen {
-      position: absolute; inset: 0;
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      padding: 2rem;
-      opacity: 0; pointer-events: none;
-      transition: opacity .35s ease;
+      position:absolute; inset:0; display:flex; flex-direction:column;
+      align-items:center; justify-content:center; padding:2rem;
+      opacity:0; pointer-events:none; transition:opacity .35s ease;
     }
-    .screen.active { opacity: 1; pointer-events: all; }
+    .screen.active { opacity:1; pointer-events:all; }
 
-    /* ── INSTRUCTIONS ── */
+    /* ── KAYIT EKRANI ── */
+    #screen-register {
+      gap:1.6rem; text-align:center;
+      background:radial-gradient(ellipse 70% 55% at 50% 40%, rgba(41,121,255,.1) 0%, transparent 70%);
+    }
+    .title-big { font-family:'Bebas Neue',sans-serif; font-size:clamp(2.4rem,5vw,3.8rem); color:var(--gold); letter-spacing:.06em; line-height:1; }
+    .title-sub { font-size:.7rem; color:var(--muted); letter-spacing:.22em; text-transform:uppercase; margin-top:.4rem; }
+
+    .form-box {
+      width:100%; max-width:480px; background:var(--surface);
+      border:1px solid var(--border); border-radius:14px; padding:1.8rem 2rem;
+      display:flex; flex-direction:column; gap:1.1rem; text-align:left;
+    }
+    .field { display:flex; flex-direction:column; gap:.4rem; }
+    .field label { font-size:.68rem; letter-spacing:.15em; text-transform:uppercase; color:var(--muted); }
+    .field input, .field select {
+      background:#0d1219; border:1px solid var(--border); border-radius:8px;
+      padding:.65rem .9rem; color:var(--text); font-family:'Space Mono',monospace;
+      font-size:.85rem; outline:none; transition:border-color .2s;
+    }
+    .field input:focus, .field select:focus { border-color:var(--gold); }
+    .field select option { background:#0d1219; }
+    .field .hint { font-size:.67rem; color:var(--muted); margin-top:.1rem; }
+
+    .field-row { display:flex; gap:1rem; }
+    .field-row .field { flex:1; }
+
+    .error-msg { font-size:.72rem; color:var(--red); display:none; }
+    .error-msg.show { display:block; }
+
+    /* ── TALİMAT EKRANI ── */
     #screen-instructions {
-      gap: 1.8rem; text-align: center;
-      background: radial-gradient(ellipse 70% 55% at 50% 40%, rgba(41,121,255,.1) 0%, transparent 70%);
+      gap:1.6rem; text-align:center;
+      background:radial-gradient(ellipse 70% 55% at 50% 40%, rgba(41,121,255,.1) 0%, transparent 70%);
     }
-    .title-big {
-      font-family: 'Bebas Neue', sans-serif;
-      font-size: clamp(2.8rem, 6vw, 4.5rem);
-      color: var(--gold); letter-spacing: .06em; line-height: 1;
-    }
-    .title-sub { font-size: .7rem; color: var(--muted); letter-spacing: .22em; text-transform: uppercase; margin-top: .4rem; }
-
     .instr-box {
-      max-width: 620px; background: var(--surface); border: 1px solid var(--border);
-      border-radius: 14px; padding: 1.8rem 2.2rem;
-      text-align: left; line-height: 1.85; font-size: .82rem; color: #b0bcd4;
+      max-width:620px; background:var(--surface); border:1px solid var(--border);
+      border-radius:14px; padding:1.8rem 2.2rem; text-align:left; line-height:1.85;
+      font-size:.82rem; color:#b0bcd4;
     }
-    .instr-box p + p { margin-top: .8rem; }
-    .instr-box strong { color: var(--gold); }
-
-    .instr-deck-row { display: flex; gap: .8rem; margin-top: 1.2rem; flex-wrap: wrap; }
+    .instr-box p+p { margin-top:.8rem; }
+    .instr-box strong { color:var(--gold); }
+    .instr-deck-row { display:flex; gap:.8rem; margin-top:1.2rem; flex-wrap:wrap; }
     .instr-deck {
-      flex: 1; min-width: 80px; border-radius: 10px;
-      padding: 1.4rem .9rem; font-size: .75rem; line-height: 1.55; border: 1px solid; display: flex; align-items: center; justify-content: center;
+      flex:1; min-width:80px; border-radius:10px; padding:1.4rem .9rem;
+      font-size:.75rem; line-height:1.55; border:1px solid;
+      display:flex; align-items:center; justify-content:center;
     }
-    .instr-deck.a { background: var(--a-bg); border-color: var(--a-glow); color: var(--a-text); }
-    .instr-deck.b { background: var(--b-bg); border-color: var(--b-glow); color: var(--b-text); }
-    .instr-deck.c { background: var(--c-bg); border-color: var(--c-glow); color: var(--c-text); }
-    .instr-deck.d { background: var(--d-bg); border-color: var(--d-glow); color: var(--d-text); }
-    .instr-deck .idlabel {
-      font-family: 'Bebas Neue', sans-serif; font-size: 1.4rem;
-      letter-spacing: .05em; display: block; margin-bottom: .2rem;
-    }
+    .instr-deck.a { background:var(--a-bg); border-color:var(--a-glow); color:var(--a-text); }
+    .instr-deck.b { background:var(--b-bg); border-color:var(--b-glow); color:var(--b-text); }
+    .instr-deck.c { background:var(--c-bg); border-color:var(--c-glow); color:var(--c-text); }
+    .instr-deck.d { background:var(--d-bg); border-color:var(--d-glow); color:var(--d-text); }
+    .idlabel { font-family:'Bebas Neue',sans-serif; font-size:1.4rem; letter-spacing:.05em; display:block; }
 
     .btn-start {
-      padding: 1rem 3.5rem; background: var(--gold); color: #080b10;
-      font-family: 'Bebas Neue', sans-serif; font-size: 1.3rem;
-      letter-spacing: .12em; border: none; border-radius: 10px;
-      cursor: pointer; transition: transform .15s, box-shadow .2s;
+      padding:1rem 3.5rem; background:var(--gold); color:#080b10;
+      font-family:'Bebas Neue',sans-serif; font-size:1.3rem; letter-spacing:.12em;
+      border:none; border-radius:10px; cursor:pointer; transition:transform .15s, box-shadow .2s;
     }
-    .btn-start:hover { transform: translateY(-3px); box-shadow: 0 10px 35px rgba(255,208,0,.45); }
-    .btn-start:active { transform: scale(.97); }
+    .btn-start:hover { transform:translateY(-3px); box-shadow:0 10px 35px rgba(255,208,0,.45); }
+    .btn-start:active { transform:scale(.97); }
 
-    /* ── GAME ── */
-    #screen-game { justify-content: space-between; padding: 1.4rem 2rem 1.6rem; gap: 0; }
+    /* ── OYUN EKRANI ── */
+    #screen-game { justify-content:space-between; padding:1.4rem 2rem 1.6rem; gap:0; }
 
     .topbar {
-      width: 100%; display: flex; align-items: center; justify-content: space-between;
-      border-bottom: 1px solid var(--border); padding-bottom: 1rem;
+      width:100%; display:flex; align-items:center; justify-content:space-between;
+      border-bottom:1px solid var(--border); padding-bottom:1rem;
     }
-    .tb-group { display: flex; flex-direction: column; gap: .15rem; }
-    .tb-label { font-size: .6rem; color: var(--muted); letter-spacing: .18em; text-transform: uppercase; }
-    .tb-val   { font-size: 1.35rem; font-weight: 700; }
-    .tb-val.gold  { color: var(--gold); }
-    .tb-val.white { color: var(--text); }
+    .tb-group { display:flex; flex-direction:column; gap:.15rem; }
+    .tb-label { font-size:.6rem; color:var(--muted); letter-spacing:.18em; text-transform:uppercase; }
+    .tb-val   { font-size:1.35rem; font-weight:700; }
+    .tb-val.gold  { color:var(--gold); }
+    .tb-val.white { color:var(--text); }
+    .tb-player { font-size:.8rem; color:var(--muted); }
 
-    .progress-wrap { flex: 1; margin: 0 2rem; }
-    .progress-bar  { width: 100%; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
-    .progress-fill {
-      height: 100%; background: linear-gradient(90deg, var(--gold), #ff9800);
-      border-radius: 3px; transition: width .4s ease;
-    }
+    .progress-wrap { flex:1; margin:0 2rem; }
+    .progress-bar  { width:100%; height:5px; background:var(--border); border-radius:3px; overflow:hidden; }
+    .progress-fill { height:100%; background:linear-gradient(90deg,var(--gold),#ff9800); border-radius:3px; transition:width .4s ease; }
 
-    /* Decks */
     .decks-area {
-      display: flex; gap: clamp(1rem, 2.5vw, 2rem);
-      justify-content: center; align-items: center;
-      flex: 1; padding: 1rem 0;
+      display:flex; gap:clamp(1rem,2.5vw,2rem);
+      justify-content:center; align-items:center; flex:1; padding:1rem 0;
     }
     .deck-btn {
-      position: relative;
-      width: clamp(110px, 17vw, 170px); height: clamp(155px, 24vw, 240px);
-      border-radius: 16px; border: 2px solid;
-      cursor: pointer;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem;
-      transition: transform .18s cubic-bezier(.34,1.56,.64,1), box-shadow .2s;
-      user-select: none;
+      position:relative; width:clamp(110px,17vw,170px); height:clamp(155px,24vw,240px);
+      border-radius:16px; border:2px solid; cursor:pointer;
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.4rem;
+      transition:transform .18s cubic-bezier(.34,1.56,.64,1), box-shadow .2s;
+      user-select:none;
     }
-    .deck-btn:disabled { opacity: .3; cursor: not-allowed; pointer-events: none; }
+    .deck-btn:disabled { opacity:.3; cursor:not-allowed; pointer-events:none; }
+    .deck-letter { font-family:'Bebas Neue',sans-serif; font-size:clamp(3.5rem,6vw,5.5rem); line-height:1; }
+    .deck-word   { font-size:.6rem; letter-spacing:.25em; text-transform:uppercase; opacity:.55; }
 
-    .deck-letter { font-family: 'Bebas Neue', sans-serif; font-size: clamp(3.5rem,6vw,5.5rem); line-height: 1; letter-spacing: .02em; }
-    .deck-word   { font-size: .6rem; letter-spacing: .25em; text-transform: uppercase; opacity: .55; }
+    .deck-btn.a { background:linear-gradient(160deg,var(--a-bg) 0%,#061840 100%); border-color:var(--a-glow); }
+    .deck-btn.a .deck-letter { color:var(--a-text); }
+    .deck-btn.a:not(:disabled):hover { transform:translateY(-8px) scale(1.04); box-shadow:0 20px 50px rgba(41,121,255,.5),0 0 0 1px var(--a-glow); }
+    .deck-btn.b { background:linear-gradient(160deg,var(--b-bg) 0%,#041a0c 100%); border-color:var(--b-glow); }
+    .deck-btn.b .deck-letter { color:var(--b-text); }
+    .deck-btn.b:not(:disabled):hover { transform:translateY(-8px) scale(1.04); box-shadow:0 20px 50px rgba(0,230,118,.5),0 0 0 1px var(--b-glow); }
+    .deck-btn.c { background:linear-gradient(160deg,var(--c-bg) 0%,#2a0d00 100%); border-color:var(--c-glow); }
+    .deck-btn.c .deck-letter { color:var(--c-text); }
+    .deck-btn.c:not(:disabled):hover { transform:translateY(-8px) scale(1.04); box-shadow:0 20px 50px rgba(255,109,0,.5),0 0 0 1px var(--c-glow); }
+    .deck-btn.d { background:linear-gradient(160deg,var(--d-bg) 0%,#160630 100%); border-color:var(--d-glow); }
+    .deck-btn.d .deck-letter { color:var(--d-text); }
+    .deck-btn.d:not(:disabled):hover { transform:translateY(-8px) scale(1.04); box-shadow:0 20px 50px rgba(213,0,249,.5),0 0 0 1px var(--d-glow); }
 
-    .deck-btn.a { background: linear-gradient(160deg, var(--a-bg) 0%, #061840 100%); border-color: var(--a-glow); }
-    .deck-btn.a .deck-letter { color: var(--a-text); }
-    .deck-btn.a:not(:disabled):hover { transform: translateY(-8px) scale(1.04); box-shadow: 0 20px 50px rgba(41,121,255,.5), 0 0 0 1px var(--a-glow); }
+    @keyframes clickFlash { 0%{filter:brightness(1)} 40%{filter:brightness(2.4)} 100%{filter:brightness(1)} }
+    .deck-btn.flash { animation:clickFlash .35s ease; }
 
-    .deck-btn.b { background: linear-gradient(160deg, var(--b-bg) 0%, #041a0c 100%); border-color: var(--b-glow); }
-    .deck-btn.b .deck-letter { color: var(--b-text); }
-    .deck-btn.b:not(:disabled):hover { transform: translateY(-8px) scale(1.04); box-shadow: 0 20px 50px rgba(0,230,118,.5), 0 0 0 1px var(--b-glow); }
-
-    .deck-btn.c { background: linear-gradient(160deg, var(--c-bg) 0%, #2a0d00 100%); border-color: var(--c-glow); }
-    .deck-btn.c .deck-letter { color: var(--c-text); }
-    .deck-btn.c:not(:disabled):hover { transform: translateY(-8px) scale(1.04); box-shadow: 0 20px 50px rgba(255,109,0,.5), 0 0 0 1px var(--c-glow); }
-
-    .deck-btn.d { background: linear-gradient(160deg, var(--d-bg) 0%, #160630 100%); border-color: var(--d-glow); }
-    .deck-btn.d .deck-letter { color: var(--d-text); }
-    .deck-btn.d:not(:disabled):hover { transform: translateY(-8px) scale(1.04); box-shadow: 0 20px 50px rgba(213,0,249,.5), 0 0 0 1px var(--d-glow); }
-
-    @keyframes clickFlash {
-      0%  { filter: brightness(1); }
-      40% { filter: brightness(2.4); }
-      100%{ filter: brightness(1); }
-    }
-    .deck-btn.flash { animation: clickFlash .35s ease; }
-
-    /* Feedback */
-    .feedback-area {
-      min-height: 90px; display: flex; gap: 2.5rem;
-      align-items: center; justify-content: center;
-    }
+    .feedback-area { min-height:90px; display:flex; gap:2.5rem; align-items:center; justify-content:center; }
     .fb-chip {
-      display: flex; flex-direction: column; align-items: center; gap: .25rem;
-      opacity: 0; transform: translateY(12px) scale(.9);
-      transition: opacity .25s ease, transform .25s ease;
+      display:flex; flex-direction:column; align-items:center; gap:.25rem;
+      opacity:0; transform:translateY(12px) scale(.9);
+      transition:opacity .25s ease, transform .25s ease;
     }
-    .fb-chip.show { opacity: 1; transform: translateY(0) scale(1); }
-    .fb-chip .fb-lbl { font-size: .58rem; letter-spacing: .15em; text-transform: uppercase; color: var(--muted); }
-    .fb-chip .fb-val { font-size: 1.7rem; font-weight: 700; line-height: 1; }
-    .fb-win  .fb-val { color: var(--green); }
-    .fb-lose .fb-val { color: var(--red);   }
-    .fb-net  .fb-val { color: var(--gold);  }
-    .fb-sep  { width: 1px; height: 38px; background: var(--border); opacity: 0; transition: opacity .25s; }
-    .fb-sep.show { opacity: 1; }
+    .fb-chip.show { opacity:1; transform:translateY(0) scale(1); }
+    .fb-chip .fb-lbl { font-size:.58rem; letter-spacing:.15em; text-transform:uppercase; color:var(--muted); }
+    .fb-chip .fb-val { font-size:1.7rem; font-weight:700; line-height:1; }
+    .fb-win  .fb-val { color:var(--green); }
+    .fb-lose .fb-val { color:var(--red); }
+    .fb-net  .fb-val { color:var(--gold); }
+    .fb-sep  { width:1px; height:38px; background:var(--border); opacity:0; transition:opacity .25s; }
+    .fb-sep.show { opacity:1; }
 
-    /* Countdown ring */
-    .countdown-ring { display: none; width: 44px; height: 44px; }
-    .countdown-ring.show { display: block; }
-    .countdown-ring circle { fill: none; stroke-width: 3; stroke-linecap: round; }
-    .ring-bg   { stroke: var(--border); }
-    .ring-fill { stroke: var(--gold); stroke-dasharray: 119.4; stroke-dashoffset: 119.4;
-                 transform-origin: center; transform: rotate(-90deg); }
+    .countdown-ring { display:none; width:44px; height:44px; }
+    .countdown-ring.show { display:block; }
+    .countdown-ring circle { fill:none; stroke-width:3; stroke-linecap:round; }
+    .ring-bg   { stroke:var(--border); }
+    .ring-fill { stroke:var(--gold); stroke-dasharray:119.4; stroke-dashoffset:119.4; transform-origin:center; transform:rotate(-90deg); }
 
-    .choose-text { font-size: .72rem; color: var(--muted); letter-spacing: .1em; text-align: center; min-height: 1.2em; }
+    .choose-text { font-size:.72rem; color:var(--muted); letter-spacing:.1em; text-align:center; min-height:1.2em; }
 
-    /* ── END ── */
+    /* blok göstergesi */
+    .block-badge {
+      font-size:.6rem; letter-spacing:.15em; text-transform:uppercase;
+      color:var(--muted); background:var(--surface); border:1px solid var(--border);
+      border-radius:20px; padding:.25rem .75rem;
+    }
+
+    /* ── BİTİŞ EKRANI ── */
     #screen-end {
-      gap: 1.5rem; text-align: center;
-      background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(255,208,0,.07) 0%, transparent 70%);
+      gap:1.4rem; text-align:center;
+      background:radial-gradient(ellipse 60% 50% at 50% 50%, rgba(255,208,0,.07) 0%, transparent 70%);
     }
-    .end-title { font-family: 'Bebas Neue', sans-serif; font-size: clamp(2rem,5vw,3.5rem); color: var(--gold); letter-spacing: .08em; }
-    .end-stats { display: flex; gap: 1.2rem; flex-wrap: wrap; justify-content: center; }
-    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem 1.8rem; min-width: 130px; }
-    .s-label { font-size: .6rem; color: var(--muted); letter-spacing: .15em; text-transform: uppercase; }
-    .s-val   { font-size: 1.75rem; font-weight: 700; margin-top: .3rem; }
-    .s-val.gold  { color: var(--gold); }
-    .s-val.green { color: var(--green); }
-    .s-val.red   { color: var(--red); }
-    .deck-breakdown { display: flex; gap: .7rem; flex-wrap: wrap; justify-content: center; }
-    .bi { border-radius: 10px; padding: .8rem 1.3rem; text-align: center; min-width: 80px; border: 1px solid; }
-    .bi.a { background: var(--a-bg); border-color: var(--a-glow); }
-    .bi.b { background: var(--b-bg); border-color: var(--b-glow); }
-    .bi.c { background: var(--c-bg); border-color: var(--c-glow); }
-    .bi.d { background: var(--d-bg); border-color: var(--d-glow); }
-    .bi .bi-label { font-size: .6rem; color: var(--muted); letter-spacing: .12em; }
-    .bi .bi-val   { font-size: 1.5rem; font-weight: 700; margin-top: .2rem; }
-    .bi.a .bi-val { color: var(--a-text); }
-    .bi.b .bi-val { color: var(--b-text); }
-    .bi.c .bi-val { color: var(--c-text); }
-    .bi.d .bi-val { color: var(--d-text); }
-    .btn-row { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
+    .end-title { font-family:'Bebas Neue',sans-serif; font-size:clamp(2rem,5vw,3.5rem); color:var(--gold); letter-spacing:.08em; }
+    .end-stats { display:flex; gap:1.2rem; flex-wrap:wrap; justify-content:center; }
+    .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1rem 1.6rem; min-width:120px; }
+    .s-label { font-size:.58rem; color:var(--muted); letter-spacing:.15em; text-transform:uppercase; }
+    .s-val   { font-size:1.65rem; font-weight:700; margin-top:.25rem; }
+    .s-val.gold  { color:var(--gold); }
+    .s-val.green { color:var(--green); }
+    .s-val.red   { color:var(--red); }
+    .s-val.white { color:var(--text); }
+
+    .deck-breakdown { display:flex; gap:.7rem; flex-wrap:wrap; justify-content:center; }
+    .bi { border-radius:10px; padding:.8rem 1.3rem; text-align:center; min-width:80px; border:1px solid; }
+    .bi.a { background:var(--a-bg); border-color:var(--a-glow); }
+    .bi.b { background:var(--b-bg); border-color:var(--b-glow); }
+    .bi.c { background:var(--c-bg); border-color:var(--c-glow); }
+    .bi.d { background:var(--d-bg); border-color:var(--d-glow); }
+    .bi .bi-label { font-size:.6rem; color:var(--muted); letter-spacing:.12em; }
+    .bi .bi-val   { font-size:1.5rem; font-weight:700; margin-top:.2rem; }
+    .bi.a .bi-val { color:var(--a-text); }
+    .bi.b .bi-val { color:var(--b-text); }
+    .bi.c .bi-val { color:var(--c-text); }
+    .bi.d .bi-val { color:var(--d-text); }
+
+    .btn-row { display:flex; gap:1rem; flex-wrap:wrap; justify-content:center; }
     .download-btn {
-      padding: .85rem 2.5rem; background: var(--gold); color: #080b10;
-      font-family: 'Bebas Neue', sans-serif; font-size: 1.1rem; letter-spacing: .1em;
-      border: none; border-radius: 10px; cursor: pointer; transition: transform .15s, box-shadow .2s;
+      padding:.85rem 2.5rem; background:var(--gold); color:#080b10;
+      font-family:'Bebas Neue',sans-serif; font-size:1.1rem; letter-spacing:.1em;
+      border:none; border-radius:10px; cursor:pointer; transition:transform .15s, box-shadow .2s;
     }
-    .download-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(255,208,0,.4); }
+    .download-btn:hover { transform:translateY(-2px); box-shadow:0 8px 30px rgba(255,208,0,.4); }
     .restart-btn {
-      padding: .85rem 2rem; background: transparent; border: 1px solid var(--border);
-      color: var(--muted); font-family: 'Space Mono', monospace; font-size: .8rem;
-      border-radius: 10px; cursor: pointer; transition: border-color .2s, color .2s;
+      padding:.85rem 2rem; background:transparent; border:1px solid var(--border);
+      color:var(--muted); font-family:'Space Mono',monospace; font-size:.8rem;
+      border-radius:10px; cursor:pointer; transition:border-color .2s, color .2s;
     }
-    .restart-btn:hover { border-color: var(--text); color: var(--text); }
-    .end-note { font-size: .62rem; color: var(--muted); max-width: 520px; line-height: 1.65; }
+    .restart-btn:hover { border-color:var(--text); color:var(--text); }
+    .end-note { font-size:.62rem; color:var(--muted); max-width:540px; line-height:1.7; }
   </style>
 </head>
 <body>
 
-<!-- INSTRUCTIONS -->
-<div class="screen active" id="screen-instructions">
+<!-- ════════════════ KAYIT EKRANI ════════════════ -->
+<div class="screen active" id="screen-register">
   <div>
-    <div class="title-big">Iowa Kumar Görevi</div>
-    <div class="title-sub">Iowa Gambling Task — Türkçe Sürüm</div>
+    <div class="title-big">Dijital Yatırım Simülasyonu</div>
+    <div class="title-sub">Katılımcı Bilgileri</div>
+  </div>
+
+  <div class="form-box">
+    <div class="field">
+      <label>Takma Ad</label>
+      <input type="text" id="inp-nickname" placeholder="örn: katilimci_01" maxlength="30" autocomplete="off" />
+      <span class="hint">Verileriniz bu takma ad ile kaydedilecektir.</span>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label>Yaş</label>
+        <input type="number" id="inp-age" placeholder="22" min="18" max="35" />
+      </div>
+      <div class="field">
+        <label>Cinsiyet</label>
+        <select id="inp-gender">
+          <option value="">Seçiniz</option>
+          <option value="Kadın">Kadın</option>
+          <option value="Erkek">Erkek</option>
+          <option value="Belirtmek istemiyorum">Belirtmek istemiyorum</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Grup</label>
+      <select id="inp-group">
+        <option value="">Seçiniz</option>
+        <option value="Deney">Deney (glikoz müdahalesi uygulandı)</option>
+        <option value="Kontrol">Kontrol (müdahale yapılmadı)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Kan Şekeri Düzeyi (mg/dL)</label>
+      <input type="number" id="inp-glucose" placeholder="örn: 112" min="50" max="400" />
+      <span class="hint">Müdahaleden 30-45 dakika sonra ölçülen değer.</span>
+    </div>
+
+    <div class="error-msg" id="form-error">Lütfen tüm alanları eksiksiz doldurun.</div>
+  </div>
+
+  <button class="btn-start" onclick="goToInstructions()">DEVAM ET →</button>
+</div>
+
+<!-- ════════════════ TALİMAT EKRANI ════════════════ -->
+<div class="screen" id="screen-instructions">
+  <div>
+    <div class="title-big">Nasıl Oynanır?</div>
   </div>
 
   <div class="instr-box">
-    <p>Önünüzde <strong>dört deste</strong> (A, B, C, D) bulunmaktadır. Her turda bir desteye tıklayın.</p>
-    <p>Her seçimde <strong>para kazanırsınız</strong>. Bazı turlarda ek bir <strong>ceza ücreti</strong> de ödersiniz. Ancak hangi destenin ne kadar kazandırdığını veya ceza verdiğini <strong>önceden bilmiyorsunuz</strong> — bunu kendiniz keşfetmeniz gerekiyor.</p>
-    <p>Görev <strong>100 tur</strong> sürer. Başlangıç bakiyeniz <strong>₺2.000</strong>'dir. Amacınız mümkün olduğunca fazla para biriktirmektir.</p>
-
+    <p>Önünüzde <strong>dört yatırım fonu</strong> (A, B, C, D) bulunmaktadır. Her turda bir fona yatırım yapın.</p>
+    <p>Her seçimde <strong>para kazanırsınız</strong>. Ancak bazı turlarda ek bir <strong>kayıp</strong> da yaşayabilirsiniz. Hangi fonların daha avantajlı olduğunu kendiniz keşfetmeye çalışın.</p>
+    <p>Simülasyon <strong>100 tur</strong> sürer. Başlangıç bakiyeniz <strong>₺2.000</strong>'dir. Amacınız mümkün olduğunca fazla para biriktirmektir.</p>
     <div class="instr-deck-row">
       <div class="instr-deck a"><span class="idlabel">A</span></div>
       <div class="instr-deck b"><span class="idlabel">B</span></div>
@@ -235,10 +288,10 @@
     </div>
   </div>
 
-  <button class="btn-start" onclick="startGame()">GÖREVE BAŞLA →</button>
+  <button class="btn-start" onclick="startGame()">SİMÜLASYONU BAŞLAT →</button>
 </div>
 
-<!-- GAME -->
+<!-- ════════════════ OYUN EKRANI ════════════════ -->
 <div class="screen" id="screen-game">
 
   <div class="topbar">
@@ -252,23 +305,23 @@
       </div>
     </div>
     <div class="tb-group" style="text-align:right">
-      <span class="tb-label">Tur</span>
+      <span class="tb-label">Tur &nbsp;<span class="block-badge" id="block-badge">Blok 1</span></span>
       <span class="tb-val white" id="trial-display">1 / 100</span>
     </div>
   </div>
 
   <div class="decks-area">
     <button class="deck-btn a" id="deck-a" onclick="chooseDeck(0)">
-      <span class="deck-letter">A</span><span class="deck-word">Deste</span>
+      <span class="deck-letter">A</span><span class="deck-word">Fon</span>
     </button>
     <button class="deck-btn b" id="deck-b" onclick="chooseDeck(1)">
-      <span class="deck-letter">B</span><span class="deck-word">Deste</span>
+      <span class="deck-letter">B</span><span class="deck-word">Fon</span>
     </button>
     <button class="deck-btn c" id="deck-c" onclick="chooseDeck(2)">
-      <span class="deck-letter">C</span><span class="deck-word">Deste</span>
+      <span class="deck-letter">C</span><span class="deck-word">Fon</span>
     </button>
     <button class="deck-btn d" id="deck-d" onclick="chooseDeck(3)">
-      <span class="deck-letter">D</span><span class="deck-word">Deste</span>
+      <span class="deck-letter">D</span><span class="deck-word">Fon</span>
     </button>
   </div>
 
@@ -279,7 +332,7 @@
     </div>
     <div class="fb-sep" id="fb-sep1"></div>
     <div class="fb-chip fb-lose" id="fb-lose">
-      <span class="fb-lbl">Ceza</span>
+      <span class="fb-lbl">Kayıp</span>
       <span class="fb-val" id="fb-lose-val">−₺250</span>
     </div>
     <div class="fb-sep" id="fb-sep2"></div>
@@ -287,19 +340,18 @@
       <span class="fb-lbl">Net</span>
       <span class="fb-val" id="fb-net-val">−₺150</span>
     </div>
-
     <svg class="countdown-ring" id="countdown-ring" viewBox="0 0 44 44">
       <circle class="ring-bg"   cx="22" cy="22" r="19"/>
       <circle class="ring-fill" id="ring-fill" cx="22" cy="22" r="19"/>
     </svg>
   </div>
 
-  <div class="choose-text" id="choose-text">Bir deste seçin</div>
+  <div class="choose-text" id="choose-text">Bir fon seçin</div>
 </div>
 
-<!-- END -->
+<!-- ════════════════ BİTİŞ EKRANI ════════════════ -->
 <div class="screen" id="screen-end">
-  <div class="end-title">Görev Tamamlandı!</div>
+  <div class="end-title" id="end-title">Simülasyon Tamamlandı!</div>
 
   <div class="end-stats">
     <div class="stat-card">
@@ -311,38 +363,47 @@
       <div class="s-val" id="end-net">—</div>
     </div>
     <div class="stat-card">
-      <div class="s-label">Toplam Tur</div>
-      <div class="s-val green">100</div>
+      <div class="s-label">Avantajlı Seçim %</div>
+      <div class="s-val white" id="end-adv">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="s-label">Ort. Karar Süresi</div>
+      <div class="s-val white" id="end-rt">—</div>
     </div>
   </div>
 
-  <div style="font-size:.65rem;color:var(--muted);letter-spacing:.14em;text-transform:uppercase">Deste Seçimleri</div>
+  <div style="font-size:.65rem;color:var(--muted);letter-spacing:.14em;text-transform:uppercase">Fon Seçimleri</div>
   <div class="deck-breakdown">
-    <div class="bi a"><div class="bi-label">Deste A</div><div class="bi-val" id="end-a">—</div></div>
-    <div class="bi b"><div class="bi-label">Deste B</div><div class="bi-val" id="end-b">—</div></div>
-    <div class="bi c"><div class="bi-label">Deste C</div><div class="bi-val" id="end-c">—</div></div>
-    <div class="bi d"><div class="bi-label">Deste D</div><div class="bi-val" id="end-d">—</div></div>
+    <div class="bi a"><div class="bi-label">Fon A</div><div class="bi-val" id="end-a">—</div></div>
+    <div class="bi b"><div class="bi-label">Fon B</div><div class="bi-val" id="end-b">—</div></div>
+    <div class="bi c"><div class="bi-label">Fon C</div><div class="bi-val" id="end-c">—</div></div>
+    <div class="bi d"><div class="bi-label">Fon D</div><div class="bi-val" id="end-d">—</div></div>
   </div>
 
   <div class="btn-row">
-    <button class="download-btn" onclick="downloadCSV()">⬇ VERİYİ İNDİR (CSV)</button>
+    <button class="download-btn" onclick="downloadExcel()">⬇ VERİYİ İNDİR (.xlsx)</button>
     <button class="restart-btn"  onclick="restartGame()">↺ Yeniden Başlat</button>
   </div>
 
   <div class="end-note">
-    CSV sütun sırası orijinal IGT protokolüyle aynıdır:
-    karar süresi · seçilen tuş (A=1 B=2 C=3 D=4) · dezavantajlı mı (1/0) · ceza var mı (1/0) · önceki bakiye · sonraki bakiye · kazanç · ceza miktarı
+    Excel dosyası tur verisi ile birlikte <strong>Özet</strong> ve <strong>Blok Analizi</strong> sekmelerini de içerir.
+    Bloklar her 20 turda bir hesaplanır; öğrenme hızı, kayıp kovalamaca ve aşırı güven davranışları bu sekmede izlenebilir.
   </div>
 </div>
 
 <script>
-// Iowa Gambling Task — Türkçe, Bechara ve ark. (1994) protokolü
+// ══════════════════════════════════════════════════════
+//  Dijital Yatırım Simülasyonu (Iowa Gambling Task)
+//  Bechara ve ark. (1994) protokolü
+//  Ek: takma ad, grup, glikoz, Excel çıktısı, blok analizi
+// ══════════════════════════════════════════════════════
+
 const TOTAL_TRIALS  = 100;
 const STARTING_BANK = 2000;
-const FEEDBACK_MS   = 1400;  // geri bildirim gösterim süresi (ms)
+const FEEDBACK_MS   = 750;
+const BLOCK_SIZE    = 20;   // her 20 turda bir blok
 
-// A/B dezavantajlı: +100, ceza 250
-// C/D avantajlı:    +50,  ceza 50
+// A/B dezavantajlı (+100, -250) | C/D avantajlı (+50, -50)
 const DECKS = [
   { name:'A', idx:1, win:100, fee:250, ab:1 },
   { name:'B', idx:2, win:100, fee:250, ab:1 },
@@ -350,156 +411,293 @@ const DECKS = [
   { name:'D', idx:4, win: 50, fee: 50, ab:0 },
 ];
 
-// 50 adet 1 + 50 adet 0, karıştırılmış (orijinal: &&feeset 1 0 times 50)
+// 50×1 + 50×0, karıştırılmış
 function buildFeeList() {
   const a = [...Array(50).fill(1), ...Array(50).fill(0)];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
+  for (let i = a.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];
   }
   return a;
 }
 
-let bank, trialNum, feeList, feeIdx, trialData, deckCounts;
-let locked = false, trialStartTime, autoTimer = null;
+// ─── Katılımcı bilgileri ───
+let participant = {};
 
-function init() {
-  bank = STARTING_BANK; trialNum = 0;
-  feeList = buildFeeList(); feeIdx = 0;
-  trialData = []; deckCounts = {A:0,B:0,C:0,D:0};
-  locked = false;
-}
+// ─── Oyun durumu ───
+let bank, trialNum, feeList, feeIdx, trialData, deckCounts;
+let locked=false, trialStartTime, autoTimer=null;
 
 const $ = id => document.getElementById(id);
 
+// ─── Kayıt formu doğrulama ───
+function goToInstructions() {
+  const nick    = $('inp-nickname').value.trim();
+  const age     = $('inp-age').value.trim();
+  const gender  = $('inp-gender').value;
+  const group   = $('inp-group').value;
+  const glucose = $('inp-glucose').value.trim();
+
+  if (!nick || !age || !gender || !group || !glucose) {
+    $('form-error').classList.add('show'); return;
+  }
+  $('form-error').classList.remove('show');
+
+  participant = { nickname: nick, age: Number(age), gender, group, glucose_mgdl: Number(glucose) };
+  showScreen('screen-instructions');
+}
+
+// ─── Oyun başlat ───
+function initState() {
+  bank=STARTING_BANK; trialNum=0; feeList=buildFeeList(); feeIdx=0;
+  trialData=[]; deckCounts={A:0,B:0,C:0,D:0}; locked=false;
+}
+
 function showScreen(id) {
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   $(id).classList.add('active');
 }
 
-function fmt(n) { return '₺' + n.toLocaleString('tr-TR'); }
+function fmt(n) { return '₺'+n.toLocaleString('tr-TR'); }
 
 function updateHUD() {
   $('bank-display').textContent  = fmt(bank);
-  $('trial-display').textContent = `${trialNum + 1} / ${TOTAL_TRIALS}`;
-  $('progress-fill').style.width = (trialNum / TOTAL_TRIALS * 100) + '%';
+  $('trial-display').textContent = `${trialNum+1} / ${TOTAL_TRIALS}`;
+  $('progress-fill').style.width = (trialNum/TOTAL_TRIALS*100)+'%';
+  const blk = Math.floor(trialNum/BLOCK_SIZE)+1;
+  $('block-badge').textContent   = `Blok ${blk}`;
 }
 
 function setDecks(on) {
-  ['a','b','c','d'].forEach(id => ($('deck-' + id).disabled = !on));
+  ['a','b','c','d'].forEach(id=>($('deck-'+id).disabled=!on));
 }
 
 function hideFeedback() {
-  ['fb-win','fb-lose','fb-net'].forEach(id => $(id).classList.remove('show'));
-  ['fb-sep1','fb-sep2'].forEach(id => $(id).classList.remove('show'));
+  ['fb-win','fb-lose','fb-net'].forEach(id=>$(id).classList.remove('show'));
+  ['fb-sep1','fb-sep2'].forEach(id=>$(id).classList.remove('show'));
   $('countdown-ring').classList.remove('show');
 }
 
 function startRing(ms) {
-  const r = $('ring-fill');
-  const c = 2 * Math.PI * 19; // ~119.4
-  r.style.transition = 'none';
-  r.style.strokeDashoffset = c;
-  r.getBoundingClientRect(); // reflow
-  r.style.transition = `stroke-dashoffset ${ms}ms linear`;
-  r.style.strokeDashoffset = 0;
+  const r=$('ring-fill'), c=2*Math.PI*19;
+  r.style.transition='none'; r.style.strokeDashoffset=c;
+  r.getBoundingClientRect();
+  r.style.transition=`stroke-dashoffset ${ms}ms linear`;
+  r.style.strokeDashoffset=0;
 }
 
 function startGame() {
-  init();
+  initState();
   showScreen('screen-game');
-  hideFeedback();
-  updateHUD();
-  setDecks(true);
-  $('choose-text').textContent = 'Bir deste seçin';
-  trialStartTime = Date.now();
+  hideFeedback(); updateHUD(); setDecks(true);
+  $('choose-text').textContent='Bir fon seçin';
+  trialStartTime=Date.now();
 }
 
+// ─── Seçim ───
 function chooseDeck(idx) {
   if (locked) return;
-  locked = true;
+  locked=true;
+  const rt=Date.now()-trialStartTime;
+  const deck=DECKS[idx];
 
-  const rt   = Date.now() - trialStartTime;
-  const deck = DECKS[idx];
-
-  // görsel flaş
-  const el = $('deck-' + deck.name.toLowerCase());
+  const el=$('deck-'+deck.name.toLowerCase());
   el.classList.add('flash');
-  el.addEventListener('animationend', () => el.classList.remove('flash'), {once:true});
-
+  el.addEventListener('animationend',()=>el.classList.remove('flash'),{once:true});
   setDecks(false);
 
-  // hesaplama
-  const bankBefore = bank;
-  const win = deck.win;
-  bank += win;
-
-  const feeOrNot = feeList[feeIdx++ % feeList.length];
-  let fee = 0;
-  if (feeOrNot === 1) { fee = deck.fee; bank -= fee; }
-  const net = win - fee;
+  const bankBefore=bank;
+  bank+=deck.win;
+  const feeOrNot=feeList[feeIdx++%feeList.length];
+  let fee=0;
+  if (feeOrNot===1){fee=deck.fee; bank-=fee;}
+  const net=deck.win-fee;
 
   deckCounts[deck.name]++;
 
-  // kayıt — orijinal IGT sütun sırası
-  trialData.push({ rt, button:deck.idx, ab:deck.ab, fee_flag:feeOrNot,
-                   bank_before:bankBefore, bank_after:bank, win, fee });
+  // Bir önceki tur büyük kayıp mıydı? (kayıp kovalamaca sinyali)
+  const prevTrial = trialData.length>0 ? trialData[trialData.length-1] : null;
+  const prevBigLoss = prevTrial && prevTrial.fee>=250 ? 1 : 0;
 
-  // geri bildirim göster
-  $('fb-win-val').textContent  = '+' + fmt(win);
-  $('fb-lose-val').textContent = fee > 0 ? '−' + fmt(fee) : '—';
-  $('fb-net-val').textContent  = (net >= 0 ? '+' : '−') + fmt(Math.abs(net));
+  // Önceki kazanç büyük müydü? (aşırı güven sinyali)
+  const prevBigWin  = prevTrial && prevTrial.net>0 && prevTrial.win>=100 && prevTrial.fee===0 ? 1 : 0;
+
+  trialData.push({
+    // Katılımcı meta
+    takma_ad:      participant.nickname,
+    yas:           participant.age,
+    cinsiyet:      participant.gender,
+    grup:          participant.group,
+    kan_sekeri:    participant.glucose_mgdl,
+    // Tur verisi
+    tur:           trialNum+1,
+    blok:          Math.floor(trialNum/BLOCK_SIZE)+1,
+    secilen_fon:   deck.name,
+    fon_kodu:      deck.idx,
+    dezavantajli:  deck.ab,
+    ceza_var:      feeOrNot,
+    bakiye_once:   bankBefore,
+    bakiye_sonra:  bank,
+    kazanc:        deck.win,
+    ceza:          fee,
+    net:           net,
+    karar_suresi_ms: rt,
+    // Davranışsal işaretler
+    onceki_buyuk_kayip: prevBigLoss,
+    onceki_buyuk_kazanc: prevBigWin,
+  });
+
+  $('fb-win-val').textContent  = '+'+fmt(deck.win);
+  $('fb-lose-val').textContent = fee>0 ? '−'+fmt(fee) : '—';
+  $('fb-net-val').textContent  = (net>=0?'+':'−')+fmt(Math.abs(net));
 
   $('fb-win').classList.add('show');
   $('fb-sep2').classList.add('show');
   $('fb-net').classList.add('show');
-  if (fee > 0) { $('fb-lose').classList.add('show'); $('fb-sep1').classList.add('show'); }
+  if (fee>0){ $('fb-lose').classList.add('show'); $('fb-sep1').classList.add('show'); }
 
-  $('bank-display').textContent = fmt(bank);
-  $('choose-text').textContent  = '';
-
+  $('bank-display').textContent=fmt(bank);
+  $('choose-text').textContent='';
   $('countdown-ring').classList.add('show');
   startRing(FEEDBACK_MS);
 
   if (autoTimer) clearTimeout(autoTimer);
-  autoTimer = setTimeout(nextTrial, FEEDBACK_MS);
+  autoTimer=setTimeout(nextTrial, FEEDBACK_MS);
 }
 
 function nextTrial() {
-  hideFeedback();
-  trialNum++;
-  if (trialNum >= TOTAL_TRIALS) { showEnd(); return; }
-  updateHUD();
-  setDecks(true);
-  locked = false;
-  $('choose-text').textContent = 'Bir deste seçin';
-  trialStartTime = Date.now();
+  hideFeedback(); trialNum++;
+  if (trialNum>=TOTAL_TRIALS){ showEnd(); return; }
+  updateHUD(); setDecks(true); locked=false;
+  $('choose-text').textContent='Bir fon seçin';
+  trialStartTime=Date.now();
 }
 
+// ─── Bitiş ekranı ───
 function showEnd() {
   showScreen('screen-end');
-  const net = bank - STARTING_BANK;
-  $('end-bank').textContent = fmt(bank);
-  const el = $('end-net');
-  el.textContent = (net >= 0 ? '+' : '') + fmt(net);
-  el.className   = 's-val ' + (net >= 0 ? 'green' : 'red');
-  ['A','B','C','D'].forEach(k => $('end-' + k.toLowerCase()).textContent = deckCounts[k]);
+  $('end-title').textContent = `Tamamlandı — ${participant.nickname}`;
+
+  const net=bank-STARTING_BANK;
+  $('end-bank').textContent=fmt(bank);
+  const netEl=$('end-net');
+  netEl.textContent=(net>=0?'+':'')+fmt(net);
+  netEl.className='s-val '+(net>=0?'green':'red');
+
+  const advCount=trialData.filter(d=>d.dezavantajli===0).length;
+  $('end-adv').textContent=Math.round(advCount/TOTAL_TRIALS*100)+'%';
+
+  const avgRt=Math.round(trialData.reduce((s,d)=>s+d.karar_suresi_ms,0)/trialData.length);
+  $('end-rt').textContent=(avgRt/1000).toFixed(2)+' sn';
+
+  ['A','B','C','D'].forEach(k=>$('end-'+k.toLowerCase()).textContent=deckCounts[k]);
 }
 
-function downloadCSV() {
-  const hdr  = 'karar_suresi_ms,secilen_tus,dezavantajli,ceza_var,bakiye_once,bakiye_sonra,kazanc,ceza';
-  const rows = trialData.map(d =>
-    [d.rt,d.button,d.ab,d.fee_flag,d.bank_before,d.bank_after,d.win,d.fee].join(','));
-  const csv  = [hdr, ...rows].join('\n');
-  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8;'});
-  const url  = URL.createObjectURL(blob);
-  const a    = document.createElement('a');
-  a.href = url; a.download = 'igt_' + new Date().toISOString().slice(0,10) + '.csv';
-  document.body.appendChild(a); a.click();
-  document.body.removeChild(a); URL.revokeObjectURL(url);
+// ─── Excel export (SheetJS) ───
+function downloadExcel() {
+  const wb = XLSX.utils.book_new();
+
+  /* ── 1. TUR VERİSİ ── */
+  const turHeaders = [
+    'Takma Ad','Yaş','Cinsiyet','Grup','Kan Şekeri (mg/dL)',
+    'Tur','Blok','Seçilen Fon','Fon Kodu (1-4)',
+    'Dezavantajlı (1=evet)','Ceza Var (1=evet)',
+    'Bakiye (Önce)','Bakiye (Sonra)',
+    'Kazanç (₺)','Ceza (₺)','Net (₺)',
+    'Karar Süresi (ms)',
+    'Önceki Tur Büyük Kayıp (1=evet)',
+    'Önceki Tur Büyük Kazanç (1=evet)',
+  ];
+  const turRows = trialData.map(d=>[
+    d.takma_ad, d.yas, d.cinsiyet, d.grup, d.kan_sekeri,
+    d.tur, d.blok, d.secilen_fon, d.fon_kodu,
+    d.dezavantajli, d.ceza_var,
+    d.bakiye_once, d.bakiye_sonra,
+    d.kazanc, d.ceza, d.net,
+    d.karar_suresi_ms,
+    d.onceki_buyuk_kayip,
+    d.onceki_buyuk_kazanc,
+  ]);
+  const wsTur = XLSX.utils.aoa_to_sheet([turHeaders, ...turRows]);
+  styleSheet(wsTur, turHeaders.length);
+  XLSX.utils.book_append_sheet(wb, wsTur, 'Tur Verisi');
+
+  /* ── 2. ÖZET ── */
+  const net=bank-STARTING_BANK;
+  const advCount=trialData.filter(d=>d.dezavantajli===0).length;
+  const avgRt=Math.round(trialData.reduce((s,d)=>s+d.karar_suresi_ms,0)/trialData.length);
+  const ozet=[
+    ['Alan','Değer'],
+    ['Takma Ad',       participant.nickname],
+    ['Yaş',            participant.age],
+    ['Cinsiyet',       participant.gender],
+    ['Grup',           participant.group],
+    ['Kan Şekeri (mg/dL)', participant.glucose_mgdl],
+    ['',''],
+    ['Başlangıç Bakiyesi (₺)', STARTING_BANK],
+    ['Final Bakiyesi (₺)',     bank],
+    ['Net Kazanç/Kayıp (₺)',   net],
+    ['',''],
+    ['Fon A Seçim Sayısı', deckCounts.A],
+    ['Fon B Seçim Sayısı', deckCounts.B],
+    ['Fon C Seçim Sayısı', deckCounts.C],
+    ['Fon D Seçim Sayısı', deckCounts.D],
+    ['Dezavantajlı Seçim (A+B)', deckCounts.A+deckCounts.B],
+    ['Avantajlı Seçim (C+D)',    deckCounts.C+deckCounts.D],
+    ['Avantajlı Seçim %',        +(advCount/TOTAL_TRIALS*100).toFixed(1)],
+    ['',''],
+    ['Ortalama Karar Süresi (ms)', avgRt],
+    ['Toplam Tur', TOTAL_TRIALS],
+  ];
+  const wsOzet=XLSX.utils.aoa_to_sheet(ozet);
+  wsOzet['!cols']=[{wch:30},{wch:20}];
+  XLSX.utils.book_append_sheet(wb, wsOzet, 'Özet');
+
+  /* ── 3. BLOK ANALİZİ ── */
+  const blokHeaders=[
+    'Blok','Turlar','A Seçim','B Seçim','C Seçim','D Seçim',
+    'Avantajlı (C+D)','Dezavantajlı (A+B)',
+    'Avantajlı %','Net Kazanç (₺)','Ort. Karar Süresi (ms)',
+    'Kayıp Kovalamaca Sayısı','Aşırı Güven Sayısı',
+  ];
+  const blokRows=[];
+  const numBlocks=Math.ceil(TOTAL_TRIALS/BLOCK_SIZE);
+  for (let b=1;b<=numBlocks;b++){
+    const blk=trialData.filter(d=>d.blok===b);
+    if (!blk.length) continue;
+    const cntA=blk.filter(d=>d.secilen_fon==='A').length;
+    const cntB=blk.filter(d=>d.secilen_fon==='B').length;
+    const cntC=blk.filter(d=>d.secilen_fon==='C').length;
+    const cntD=blk.filter(d=>d.secilen_fon==='D').length;
+    const adv=cntC+cntD, dis=cntA+cntB;
+    const blkNet=blk.reduce((s,d)=>s+d.net,0);
+    const blkRt =Math.round(blk.reduce((s,d)=>s+d.karar_suresi_ms,0)/blk.length);
+    // Kayıp kovalamaca: bir önceki tur büyük kayıp sonrası dezavantajlı seçim
+    const lossCh=blk.filter(d=>d.onceki_buyuk_kayip===1 && d.dezavantajli===1).length;
+    // Aşırı güven: bir önceki tur büyük kazanç sonrası dezavantajlı seçim
+    const overConf=blk.filter(d=>d.onceki_buyuk_kazanc===1 && d.dezavantajli===1).length;
+    blokRows.push([
+      b,
+      `${(b-1)*BLOCK_SIZE+1}-${Math.min(b*BLOCK_SIZE,TOTAL_TRIALS)}`,
+      cntA,cntB,cntC,cntD, adv, dis,
+      +(adv/blk.length*100).toFixed(1),
+      blkNet, blkRt, lossCh, overConf,
+    ]);
+  }
+  const wsBlok=XLSX.utils.aoa_to_sheet([blokHeaders,...blokRows]);
+  styleSheet(wsBlok, blokHeaders.length);
+  XLSX.utils.book_append_sheet(wb, wsBlok, 'Blok Analizi');
+
+  /* ── İndir ── */
+  const fname = `IGT_${participant.nickname}_${new Date().toISOString().slice(0,10)}.xlsx`;
+  XLSX.writeFile(wb, fname);
 }
 
-function restartGame() { showScreen('screen-instructions'); }
+// Sütun genişliği ayarla
+function styleSheet(ws, colCount) {
+  ws['!cols'] = Array(colCount).fill({wch:22});
+}
+
+function restartGame() { showScreen('screen-register'); }
 </script>
 </body>
 </html>
